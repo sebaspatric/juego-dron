@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Juego: ¿El dron entra en la zona segura?</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<h1>Juego: ¿El dron entra en la zona segura?</h1>
+<p>
+Objetivo: define una <strong>zona segura</strong> (circunferencia) y una
+<strong>trayectoria del dron</strong> (recta por dos puntos). El programa
+construye las ecuaciones, sustituye, calcula el discriminante y te dice si
+el dron <em>entra</em>, <em>roza</em> o <em>evita</em> la zona. Además, ahora puedes
+<strong>simular el vuelo</strong> del dron desde el punto 1 al punto 2.
+</p>
+
+
+<h2>1) Datos de la circunferencia (zona segura)</h2>
+<label>Centro h: <input type="number" id="h" value="1" step="0.1"></label>
+<label>Centro k: <input type="number" id="k" value="-2" step="0.1"></label>
+<label>Radio r: <input type="number" id="r" value="3" step="0.1" min="0.1"></label>
+
+
+<h2>2) Datos de la recta (trayectoria del dron)</h2>
+<p>Ingresa dos puntos por donde pasa el dron:</p>
+<label>x₁: <input type="number" id="x1" value="-6" step="0.1"></label>
+<label>y₁: <input type="number" id="y1" value="0" step="0.1"></label>
+<label>x₂: <input type="number" id="x2" value="6" step="0.1"></label>
+<label>y₂: <input type="number" id="y2" value="6" step="0.1"></label>
+
+
+<p>
+<button id="btnCalcular">Calcular / Dibujar</button>
+<button id="btnAleatorio">Aleatorio</button>
+<button id="btnReiniciar">Reiniciar</button>
+</p>
+
+
+<h2>3) Simulación de vuelo</h2>
+<p>
+<button id="btnSimular">▶ Iniciar</button>
+<button id="btnPausa">⏸ Pausa</button>
+<button id="btnResetVuelo">⟲ Reset vuelo</button>
+<label>Velocidad (unidades/seg): <input type="number" id="velocidad" value="3" step="0.1" min="0.1"></label>
+<label><input type="checkbox" id="idaVuelta" checked> Ida y vuelta</label>
+</p>
+
+
+<h2>4) Visualización</h2>
+<canvas id="lienzo" width="700" height="500"></canvas>
+
+
+<h2>5) Resultados</h2>
+<div id="ecuaciones"></div>
+<div id="cuadratica"></div>
+<div id="discriminante"></div>
+<div id="veredicto"><strong></strong></div>
+
+
+<hr>
+<p>
+<strong>Ayuda:</strong> Si la recta no es vertical, se usa <code>y = mx + b</code> y al sustituir
+en la circunferencia <code>(x-h)^2 + (y-k)^2 = r^2</code> queda una ecuación cuadrática en <code>x</code>.
+Si la recta es vertical (<code>x = c</code>), la cuadrática queda en <code>y</code>.
+</p>
+
+
+<script src="script.js"></script>
+
+
+</body>
+</html>

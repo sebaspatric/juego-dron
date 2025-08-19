@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Juego: ¿El dron entra en la zona segura?</title>
+</head>
+<body>
+  <h1>Juego: ¿El dron entra en la zona segura?</h1>
+  <p>
+    Objetivo: define una <strong>zona segura</strong> (circunferencia) y una 
+    <strong>trayectoria del dron</strong> (recta por dos puntos). El programa 
+    construye las ecuaciones, sustituye, calcula el discriminante y te dice si 
+    el dron <em>entra</em>, <em>roza</em> o <em>evita</em> la zona.
+  </p>
+
+  <h2>1) Datos de la circunferencia (zona segura)</h2>
+  <label>Centro h: <input type="number" id="h" value="1" step="0.1"></label>
+  <label>Centro k: <input type="number" id="k" value="-2" step="0.1"></label>
+  <label>Radio r: <input type="number" id="r" value="3" step="0.1" min="0.1"></label>
+
+  <h2>2) Datos de la recta (trayectoria del dron)</h2>
+  <p>Ingresa dos puntos por donde pasa el dron:</p>
+  <label>x₁: <input type="number" id="x1" value="-6" step="0.1"></label>
+  <label>y₁: <input type="number" id="y1" value="0" step="0.1"></label>
+  <label>x₂: <input type="number" id="x2" value="6" step="0.1"></label>
+  <label>y₂: <input type="number" id="y2" value="6" step="0.1"></label>
+
+  <p>
+    <button id="btnCalcular">Calcular / Dibujar</button>
+    <button id="btnAleatorio">Aleatorio</button>
+    <button id="btnReiniciar">Reiniciar</button>
+  </p>
+
+  <h2>3) Visualización</h2>
+  <canvas id="lienzo" width="700" height="500"></canvas>
+
+  <h2>4) Resultados</h2>
+  <div id="ecuaciones"></div>
+  <div id="cuadratica"></div>
+  <div id="discriminante"></div>
+  <div id="veredicto" style="font-weight:bold"></div>
+
+  <hr>
+  <p>
+    <strong>Ayuda:</strong> Si la recta no es vertical, se usa <code>y = mx + b</code> y al sustituir 
+    en la circunferencia <code>(x-h)^2 + (y-k)^2 = r^2</code> queda una ecuación cuadrática en <code>x</code>.
+    Si la recta es vertical (<code>x = c</code>), la cuadrática queda en <code>y</code>.
+  </p>
+
+  <script>
+    // Utilidades de conversión entre mundo (unidades) y canvas (pixeles)
+    const canvas = document.getElementById('lienzo');
+    const ctx = canvas.getContext('2d');
+
+    function leerNumero(id) { return parseFloat(document.getElementById(id).value); }
+
+    function obtenerEntradas() {
+      return {
+        h: leerNumero('h'),
+        k: leerNumero('k'),
+        r: Math.max(0.0001, leerNumero('r')),
+        x1: leerNumero('x1'), y1: leerNumero('y1'),
+        x2: leerNumero('x2'), y2: leerNumero('y2')
+      };
+    }
+
+    // Ecuación de la recta por dos puntos. Devuelve { tipo: 'noVertical', m, b } o { tipo: 'vertical', c }
+    function rectaPorDosPuntos(x1, y1, x2, y2) {
+      if (x1 === x2) {
+        return { tipo: 'vertical', c: x1 };
+      }
+      const m = (y2 - y1) / (x2 - x1);
+      const b = y1 - m * x1;
+      return { tipo: 'noVertical', m, b };
+    }
+
+    // Construir coeficientes de la cuadrática tras sustituir la recta en la circunferencia
+    function coeficientesCuadratica(circle, line) {
+      const { h, k, r } = circle;
+      if (line.tipo === 'noVertical') {
+        const { m, b } = line;
+        // (x-h)^2 + (m x + b - k)^2 = r^2
+        // => (1 + m^2) x^2 + (-2h + 2m(b-k)) x + (h^2 + (b-k)^2 - r^2) = 0
+        const a = 1 + m * m;
+        const bb = -2 * h + 2 * m * (b - k);
+        const c = h * h + (b - k) * (b - k) - r * r;
+        return { variable: 'x', a, b: bb, c };
+      } else {
+        const cLine = line.c;
+        // (c - h)^2 + (y - k)^2 = r^2 => y^2 - 2k y + (k^2 + (c-h)^2 - r^2) = 0
+        const a = 1;
+        const bb = -2 * k;
+        const c = k * k + (cLine - h) * (cLine - h) - r * r;
+        return { variable: 'y', a, b: bb, c };
+      }
+    }
+
+    function discriminante(a, b, c) { return b * b - 4 * a * c; }
+
+    function resolverIntersecciones(circle, line, quad) {
+      const { h, k, r } = circle;
+      const { a, b, c, variable } = quad;
+      const D = discriminante(a, b, c);
+      if (D < 0) return { D, puntos: [] };
+      const sqrtD = Math.sqrt(D);
+      if (variable === 'x') {
+        const xA = (-b + sqrtD) / (2 * a);
+        const xB = (-b - sqrtD) / (2 * a);
+        const yA = line.m * xA + line.b;
+        const yB = line.m * xB + line.b;
+        // Si D == 0, ambos puntos coinciden
+        return { D, puntos: D === 0 ? [{ x: xA, y: yA }] : [{ x: xA, y: yA }, { x: xB, y: yB }] };
+      } else {
+        // Recta vertical x = c
+        const cLine = line.c;
+        const yA = (-b + Math.sqrt(D)) / (2 * a);
+        const yB = (-b - Math.sqrt(D)) / (2 * a);
+        return { D, puntos: D === 0 ? [{ x: cLine, y: yA }] : [{ x: cLine, y: yA }, { x: cLine, y: yB }] };
+      }
+    }
+
+    // Auto-escala para que todo quepa en el canvas
+    function calcularEscalaYCentro(mundoObjs) {
+      // mundoObjs contiene círculo, puntos de recta e intersecciones estimadas
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+
+      function ext(x, y) {
+        minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+      }
+
+      const { circle, linePoints, extras } = mundoObjs;
+      const { h, k, r } = circle;
+      // Extremos del círculo
+      ext(h - r, k); ext(h + r, k); ext(h, k - r); ext(h, k + r);
+      // Puntos de la recta
+      ext(linePoints[0].x, linePoints[0].y);
+      ext(linePoints[1].x, linePoints[1].y);
+      // Extras (intersecciones) si existen
+      (extras || []).forEach(p => ext(p.x, p.y));
+
+      // Añadir margen
+      const margen = 1.5;
+      minX -= margen; maxX += margen; minY -= margen; maxY += margen;
+
+      // Escalas independientes y tomar la más pequeña para no recortar
+      const escalaX = canvas.width / (maxX - minX || 1);
+      const escalaY = canvas.height / (maxY - minY || 1);
+      const escala = Math.min(escalaX, escalaY);
+
+      // Centro de mundo en medio del canvas
+      const centroMundoX = (minX + maxX) / 2;
+      const centroMundoY = (minY + maxY) / 2;
+
+      return { escala, centroMundoX, centroMundoY };
+    }
+
+    // Conversión mundo->canvas (y hacia arriba positivo)
+    function mundoACanvas(x, y, vista) {
+      const { escala, centroMundoX, centroMundoY } = vista;
+      const cx = canvas.width / 2 + (x - centroMundoX) * escala;
+      const cy = canvas.height / 2 - (y - centroMundoY) * escala;
+      return { cx, cy };
+    }
+
+    function dibujar(circle, line, inters, puntosRecta) {
+      const vista = calcularEscalaYCentro({
+        circle,
+        linePoints: puntosRecta,
+        extras: inters.puntos
+      });
+
+      // Limpiar
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Ejes
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, canvas.height / 2);
+      ctx.lineTo(canvas.width, canvas.height / 2);
+      ctx.moveTo(canvas.width / 2, 0);
+      ctx.lineTo(canvas.width / 2, canvas.height);
+      ctx.stroke();
+
+      // Circunferencia
+      const pc = mundoACanvas(circle.h, circle.k, vista);
+      const pR = mundoACanvas(circle.h + circle.r, circle.k, vista);
+      const radioPix = Math.hypot(pR.cx - pc.cx, pR.cy - pc.cy);
+      ctx.beginPath();
+      ctx.lineWidth = 2;
+      ctx.arc(pc.cx, pc.cy, radioPix, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Recta: dibujar larga según bordes del canvas
+      // Tomamos dos puntos muy a la izquierda y derecha en mundo usando los dos puntos dados
+      if (line.tipo === 'noVertical') {
+        // Construimos dos x del mundo y calculamos y
+        const vistaInvEscala = 1 / vista.escala;
+        const anchoMundo = canvas.width * vistaInvEscala;
+        const xLeft = vista.centroMundoX - anchoMundo / 1.0; // bastante largo
+        const xRight = vista.centroMundoX + anchoMundo / 1.0;
+        const yLeft = line.m * xLeft + line.b;
+        const yRight = line.m * xRight + line.b;
+        const pL = mundoACanvas(xLeft, yLeft, vista);
+        const pR2 = mundoACanvas(xRight, yRight, vista);
+        ctx.beginPath();
+        ctx.moveTo(pL.cx, pL.cy);
+        ctx.lineTo(pR2.cx, pR2.cy);
+        ctx.stroke();
+      } else {
+        const pTop = mundoACanvas(line.c, circle.k + 1000, vista);
+        const pBot = mundoACanvas(line.c, circle.k - 1000, vista);
+        ctx.beginPath();
+        ctx.moveTo(pTop.cx, pTop.cy);
+        ctx.lineTo(pBot.cx, pBot.cy);
+        ctx.stroke();
+      }
+
+      // Intersecciones (si existen)
+      ctx.beginPath();
+      inters.puntos.forEach(pt => {
+        const p = mundoACanvas(pt.x, pt.y, vista);
+        ctx.moveTo(p.cx + 3, p.cy);
+        ctx.arc(p.cx, p.cy, 3, 0, Math.PI * 2);
+      });
+      ctx.fill();
+
+      // Puntos de entrada de la recta (dados por el usuario)
+      ctx.beginPath();
+      puntosRecta.forEach(pt => {
+        const p = mundoACanvas(pt.x, pt.y, vista);
+        ctx.rect(p.cx - 3, p.cy - 3, 6, 6);
+      });
+      ctx.fill();
+
+      // Centro del círculo
+      const pcent = mundoACanvas(circle.h, circle.k, vista);
+      ctx.beginPath();
+      ctx.rect(pcent.cx - 3, pcent.cy - 3, 6, 6);
+      ctx.fill();
+    }
+
+    function actualizar() {
+      const datos = obtenerEntradas();
+      const circle = { h: datos.h, k: datos.k, r: datos.r };
+      const line = rectaPorDosPuntos(datos.x1, datos.y1, datos.x2, datos.y2);
+      const quad = coeficientesCuadratica(circle, line);
+      const inters = resolverIntersecciones(circle, line, quad);
+
+      // Mostrar ecuaciones
+      const ecuDiv = document.getElementById('ecuaciones');
+      if (line.tipo === 'noVertical') {
+        ecuDiv.innerHTML = `Circunferencia: (x - ${fmt(circle.h)})^2 + (y - ${fmt(circle.k)})^2 = ${fmt(circle.r)}^2<br>` +
+          `Recta: y = ${fmt(line.m)}x + ${fmt(line.b)}`;
+      } else {
+        ecuDiv.innerHTML = `Circunferencia: (x - ${fmt(circle.h)})^2 + (y - ${fmt(circle.k)})^2 = ${fmt(circle.r)}^2<br>` +
+          `Recta: x = ${fmt(line.c)}`;
+      }
+
+      // Mostrar cuadrática
+      const cuadDiv = document.getElementById('cuadratica');
+      cuadDiv.textContent = `Cuadrática en ${quad.variable}: ${fmt(quad.a)}·${quad.variable}^2 + (${fmt(quad.b)})·${quad.variable} + (${fmt(quad.c)}) = 0`;
+
+      // Mostrar discriminante y veredicto
+      const D = inters.D;
+      document.getElementById('discriminante').textContent = `Δ = ${fmt(D)}`;
+      const ver = document.getElementById('veredicto');
+      if (D > 0) ver.textContent = 'Resultado: SECANTE (2 intersecciones) → el dron ENTRA en la zona';
+      else if (D === 0) ver.textContent = 'Resultado: TANGENTE (1 intersección) → el dron ROZA la zona';
+      else ver.textContent = 'Resultado: EXTERNA (0 intersecciones) → el dron EVITA la zona';
+
+      // Dibujar
+      dibujar(circle, line, inters, [ {x: datos.x1, y: datos.y1}, {x: datos.x2, y: datos.y2} ]);
+    }
+
+    function fmt(n) {
+      // Formatea números cortos con máximo 4 decimales
+      return (Math.abs(n) < 1e-10 ? 0 : n).toFixed(4).replace(/\.0000$/, '.0').replace(/(\.[0-9]*?)0+$/, '$1');
+    }
+
+    function aleatorioEntre(min, max) { return Math.random() * (max - min) + min; }
+
+    function aleatorizar() {
+      document.getElementById('h').value = fmt(aleatorioEntre(-4, 4));
+      document.getElementById('k').value = fmt(aleatorioEntre(-3, 3));
+      document.getElementById('r').value = fmt(aleatorioEntre(2, 5));
+      document.getElementById('x1').value = fmt(aleatorioEntre(-8, -2));
+      document.getElementById('y1').value = fmt(aleatorioEntre(-4, 4));
+      document.getElementById('x2').value = fmt(aleatorioEntre(2, 8));
+      document.getElementById('y2').value = fmt(aleatorioEntre(-4, 4));
+      actualizar();
+    }
+
+    function reiniciar() {
+      document.getElementById('h').value = 1;
+      document.getElementById('k').value = -2;
+      document.getElementById('r').value = 3;
+      document.getElementById('x1').value = -6;
+      document.getElementById('y1').value = 0;
+      document.getElementById('x2').value = 6;
+      document.getElementById('y2').value = 6;
+      actualizar();
+    }
+
+    // Eventos
+    document.getElementById('btnCalcular').addEventListener('click', actualizar);
+    document.getElementById('btnAleatorio').addEventListener('click', aleatorizar);
+    document.getElementById('btnReiniciar').addEventListener('click', reiniciar);
+
+    // Recalcular en tiempo real al cambiar inputs
+    ['h','k','r','x1','y1','x2','y2'].forEach(id => {
+      document.getElementById(id).addEventListener('input', actualizar);
+    });
+
+    // Primer render
+    actualizar();
+  </script>
+</body>
+</html>
